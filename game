@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Guessle</title>
+    <!-- Use Tailwind CSS for a clean, responsive design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #121212;
+            color: #e0e0e0;
+        }
+        .clue-box {
+            min-height: 100px;
+        }
+        .screenshot-img {
+            max-width: 100%;
+            height: auto;
+        }
+        .poster-img {
+            max-width: 100%;
+            height: auto;
+        }
+        .share-modal {
+            background-color: rgba(0, 0, 0, 0.7);
+        }
+        .copy-button {
+            transition: all 0.2s ease-in-out;
+        }
+        .copy-button:active {
+            transform: scale(0.95);
+        }
+        .reveal-clue {
+            transform: scale-y(1);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+    <!-- Main game container -->
+    <div class="bg-gray-800 p-6 sm:p-8 rounded-2xl shadow-2xl max-w-lg w-full text-center">
+        <h1 class="text-4xl sm:text-5xl font-bold text-teal-400 mb-6 drop-shadow-md">Movie Guessle</h1>
+        <p class="text-gray-400 mb-6">Guess the movie in 6 tries!</p>
+
+        <!-- Clue display area -->
+        <div id="clues-container" class="space-y-6 mb-8">
+            <!-- Clue 1: Cast -->
+            <div id="clue-1" class="clue-box bg-gray-700 rounded-xl p-4 transition-all duration-500 ease-in-out transform scale-y-0 opacity-0 origin-top">
+                <h3 class="text-xl font-bold mb-2 text-teal-300">Clue 1: Cast</h3>
+                <div id="cast-clue" class="text-gray-300"></div>
+            </div>
+
+            <!-- Clue 2: Screenshot -->
+            <div id="clue-2" class="clue-box bg-gray-700 rounded-xl p-4 transition-all duration-500 ease-in-out transform scale-y-0 opacity-0 origin-top">
+                <h3 class="text-xl font-bold mb-2 text-teal-300">Clue 2: Screenshot</h3>
+                <div id="screenshot-clue" class="text-gray-300 flex justify-center items-center"></div>
+            </div>
+
+            <!-- Clue 3: Soundtrack -->
+            <div id="clue-3" class="clue-box bg-gray-700 rounded-xl p-4 transition-all duration-500 ease-in-out transform scale-y-0 opacity-0 origin-top">
+                <h3 class="text-xl font-bold mb-2 text-teal-300">Clue 3: Soundtrack</h3>
+                <div id="soundtrack-clue" class="text-gray-300"></div>
+            </div>
+
+            <!-- Clue 4: Characters -->
+            <div id="clue-4" class="clue-box bg-gray-700 rounded-xl p-4 transition-all duration-500 ease-in-out transform scale-y-0 opacity-0 origin-top">
+                <h3 class="text-xl font-bold mb-2 text-teal-300">Clue 4: Characters</h3>
+                <div id="characters-clue" class="text-gray-300"></div>
+            </div>
+
+            <!-- Clue 5: Year -->
+            <div id="clue-5" class="clue-box bg-gray-700 rounded-xl p-4 transition-all duration-500 ease-in-out transform scale-y-0 opacity-0 origin-top">
+                <h3 class="text-xl font-bold mb-2 text-teal-300">Clue 5: Release Year</h3>
+                <div id="year-clue" class="text-gray-300"></div>
+            </div>
+
+            <!-- Clue 6: Poster -->
+            <div id="clue-6" class="clue-box bg-gray-700 rounded-xl p-4 transition-all duration-500 ease-in-out transform scale-y-0 opacity-0 origin-top">
+                <h3 class="text-xl font-bold mb-2 text-teal-300">Clue 6: Movie Poster</h3>
+                <div id="poster-clue" class="text-gray-300 flex justify-center items-center"></div>
+            </div>
+        </div>
+
+        <!-- Guess input and button -->
+        <div class="flex flex-col sm:flex-row gap-4 mb-6">
+            <input type="text" id="guess-input" placeholder="Enter your guess..." class="flex-grow p-3 rounded-lg bg-gray-700 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-all duration-200">
+            <button id="guess-button" class="p-3 bg-teal-500 text-white font-bold rounded-lg hover:bg-teal-600 transition-colors duration-200 shadow-lg">
+                Guess
+            </button>
+        </div>
+
+        <!-- Game message display -->
+        <p id="message" class="text-xl font-bold text-red-500 min-h-[30px]"></p>
+    </div>
+
+    <!-- Share results modal (hidden by default) -->
+    <div id="share-modal" class="share-modal fixed inset-0 flex items-center justify-center hidden p-4">
+        <div class="bg-gray-800 p-8 rounded-2xl shadow-2xl text-center max-w-sm w-full">
+            <h2 id="modal-title" class="text-3xl font-bold mb-4"></h2>
+            <div id="share-grid" class="mb-6 font-mono whitespace-pre text-2xl"></div>
+            <button id="share-button" class="p-3 bg-teal-500 text-white font-bold rounded-lg hover:bg-teal-600 transition-colors duration-200 copy-button w-full">
+                Copy to Clipboard
+            </button>
+        </div>
+    </div>
+
+    <!-- JavaScript logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Game State Variables ---
+            let targetMovieId;
+            let targetMovieTitle = '';
+            let currentGuessCount = 0;
+            const maxGuesses = 6;
+            let guesses = [];
+            let gameOver = false;
+            let movieData = null; // To store the fetched movie data
+
+            // --- TMDB API Configuration ---
+            // IMPORTANT: You need to get your own API key from TMDB (themoviedb.org) and place it here.
+            // This is a placeholder. You must replace it with your actual key.
+            const TMDB_API_KEY = "YOUR_TMDB_API_KEY";
+            const TMDB_BASE_URL = "https://api.themoviedb.org/3";
+            const TMDB_IMAGE_URL = "https://image.tmdb.org/t/p/original";
+
+            // --- Curated list of popular movie IDs for the daily puzzle ---
+            // This ensures a new, but still recognizable, movie is chosen each day.
+            const curatedMovieIds = [
+                27205, // Inception
+                680,   // Pulp Fiction
+                157336,// Interstellar
+                19995, // Avatar
+                122,   // The Lord of the Rings: The Return of the King
+                550,   // Fight Club
+                862,   // Toy Story
+                13,    // Forrest Gump
+                299534,// Avengers: Endgame
+                496243 // Parasite
+            ];
+
+            // --- DOM Elements ---
+            const guessInput = document.getElementById('guess-input');
+            const guessButton = document.getElementById('guess-button');
+            const messageElement = document.getElementById('message');
+            const shareModal = document.getElementById('share-modal');
+            const shareTitle = document.getElementById('modal-title');
+            const shareGrid = document.getElementById('share-grid');
+            const shareButton = document.getElementById('share-button');
+
+            // --- Function to deterministically get the movie ID for the day ---
+            function getDailyMovieId() {
+                const today = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+                let hash = 0;
+                for (let i = 0; i < today.length; i++) {
+                    hash = today.charCodeAt(i) + ((hash << 5) - hash);
+                }
+                const index = Math.abs(hash) % curatedMovieIds.length;
+                return curatedMovieIds[index];
+            }
+
+            // --- Function to fetch movie data from TMDB ---
+            async function fetchMovieData(movieId) {
+                try {
+                    const response = await fetch(`${TMDB_BASE_URL}/movie/${movieId}?api_key=${TMDB_API_KEY}&append_to_response=credits,images,videos,releases`);
+                    if (!response.ok) {
+                        throw new Error('Failed to fetch movie data.');
+                    }
+                    const data = await response.json();
+                    movieData = data;
+                    targetMovieTitle = movieData.title.toLowerCase();
+                    console.log("Movie data loaded:", movieData); // For debugging
+                    return data;
+                } catch (error) {
+                    console.error("Error fetching movie data:", error);
+                    messageElement.textContent = "Error loading game data. Please check your API key.";
+                    guessButton.disabled = true;
+                }
+            }
+
+            // --- Function to show clues based on guess count ---
+            function showClue(guessNumber) {
+                if (!movieData) return;
+
+                const clueElement = document.getElementById(`clue-${guessNumber}`);
+                if (clueElement) {
+                    clueElement.classList.add('reveal-clue');
+                }
+
+                switch (guessNumber) {
+                    case 1:
+                        // Clue 1: Cast
+                        const cast = movieData.credits.cast.slice(0, 3).map(c => c.name).join(', ');
+                        document.getElementById('cast-clue').textContent = cast;
+                        break;
+                    case 2:
+                        // Clue 2: Screenshot (backdrop image)
+                        const backdropPath = movieData.backdrop_path;
+                        if (backdropPath) {
+                            const img = document.createElement('img');
+                            img.src = `${TMDB_IMAGE_URL}${backdropPath}`;
+                            img.alt = `Screenshot from ${movieData.title}`;
+                            img.className = 'screenshot-img rounded-lg';
+                            document.getElementById('screenshot-clue').innerHTML = '';
+                            document.getElementById('screenshot-clue').appendChild(img);
+                        } else {
+                            document.getElementById('screenshot-clue').textContent = 'No screenshot available.';
+                        }
+                        break;
+                    case 3:
+                        // Clue 3: Soundtrack (TMDB doesn't have soundtrack info. We use a search on YouTube's API)
+                        // For simplicity, we'll use a hardcoded embed here.
+                        const soundtrackClue = `
+                            <p class="mb-2">A track from the soundtrack:</p>
+                            <iframe class="w-full h-[150px] rounded-lg" src="https://www.youtube.com/embed/E-1B8c3a_oA?si=lI-Y7_J5WJjM9v-2" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                            <p class="text-sm text-gray-500 mt-2">Note: This is a placeholder soundtrack. A real app would require a music API.</p>
+                        `;
+                        document.getElementById('soundtrack-clue').innerHTML = soundtrackClue;
+                        break;
+                    case 4:
+                        // Clue 4: Character names
+                        const characters = movieData.credits.cast.slice(0, 3).map(c => c.character).join(', ');
+                        document.getElementById('characters-clue').textContent = characters;
+                        break;
+                    case 5:
+                        // Clue 5: Release Year
+                        const releaseYear = movieData.release_date ? new Date(movieData.release_date).getFullYear() : 'N/A';
+                        document.getElementById('year-clue').textContent = releaseYear;
+                        break;
+                    case 6:
+                        // Clue 6: Movie Poster
+                        const posterPath = movieData.poster_path;
+                        if (posterPath) {
+                            const img = document.createElement('img');
+                            img.src = `${TMDB_IMAGE_URL}${posterPath}`;
+                            img.alt = `Movie poster for ${movieData.title}`;
+                            img.className = 'poster-img rounded-lg';
+                            document.getElementById('poster-clue').innerHTML = '';
+                            document.getElementById('poster-clue').appendChild(img);
+                        } else {
+                            document.getElementById('poster-clue').textContent = 'No poster available.';
+                        }
+                        break;
+                }
+            }
+
+            // --- Function to handle a user's guess ---
+            function handleGuess() {
+                if (gameOver || !movieData) return;
+
+                const userGuess = guessInput.value.trim().toLowerCase();
+                if (!userGuess) {
+                    messageElement.textContent = "Please enter a movie title!";
+                    return;
+                }
+
+                guesses.push(userGuess);
+                const isCorrect = userGuess === targetMovieTitle.toLowerCase();
+                
+                if (isCorrect) {
+                    messageElement.textContent = "You got it! Correct!";
+                    gameOver = true;
+                    showResultsModal(true, guesses.length);
+                } else {
+                    currentGuessCount++;
+                    if (currentGuessCount < maxGuesses) {
+                        messageElement.textContent = `Incorrect! You have ${maxGuesses - currentGuessCount} guesses left.`;
+                        showClue(currentGuessCount + 1);
+                    } else {
+                        messageElement.textContent = `Game Over! The movie was "${movieData.title}".`;
+                        gameOver = true;
+                        showClue(currentGuessCount); // Show the final poster on the last guess
+                        showResultsModal(false, guesses.length);
+                    }
+                }
+
+                guessInput.value = '';
+                if (gameOver) {
+                    guessButton.disabled = true;
+                    guessInput.disabled = true;
+                }
+            }
+            
+            // --- Function to generate the Wordle-style share grid ---
+            function generateShareGrid(isWin, guessCount) {
+                let grid = '';
+                for (let i = 0; i < guessCount; i++) {
+                    grid += '⬛';
+                }
+                if (isWin) {
+                    grid = grid.slice(0, -1) + '🟩';
+                } else {
+                    grid = grid.slice(0, -1) + '🟥'; // Use a red square for a loss
+                }
+                return `Movie Guessle ${isWin ? guessCount : 'X'}/6\n\n${grid}`;
+            }
+
+            // --- Function to show the final results modal ---
+            function showResultsModal(isWin, guessCount) {
+                shareModal.classList.remove('hidden');
+                shareModal.classList.add('flex');
+                
+                const shareText = generateShareGrid(isWin, guessCount);
+                
+                shareTitle.textContent = isWin ? "You Won!" : "Game Over";
+                shareGrid.textContent = shareText;
+
+                shareButton.onclick = () => {
+                    const tempTextarea = document.createElement('textarea');
+                    tempTextarea.value = shareGrid.textContent;
+                    document.body.appendChild(tempTextarea);
+                    tempTextarea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(tempTextarea);
+
+                    shareButton.textContent = "Copied!";
+                    setTimeout(() => {
+                        shareButton.textContent = "Copy to Clipboard";
+                    }, 2000);
+                };
+            }
+
+            // --- Event Listeners for the game ---
+            guessButton.addEventListener('click', handleGuess);
+            guessInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    handleGuess();
+                }
+            });
+
+            // --- Game Initialization ---
+            async function initGame() {
+                messageElement.textContent = "Loading movie data...";
+                guessButton.disabled = true;
+                targetMovieId = getDailyMovieId();
+                await fetchMovieData(targetMovieId);
+                messageElement.textContent = "";
+                guessButton.disabled = false;
+                // Reveal the very first clue immediately
+                showClue(1);
+            }
+            
+            // Start the game
+            initGame();
+        });
+    </script>
+</body>
+</html>
